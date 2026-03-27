@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RETRO FUEL™ — The Last Burger On Earth</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0f08;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  .hero {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    background: #0a0f08;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 36px 52px;
+  }
+
+  /* Video background */
+  .hero-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    transition: opacity 0.8s ease;
+  }
+
+  /* WebGL */
+  #webgl-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Noise */
+  .noise {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 256px 256px;
+  }
+
+  /* Content z-index above canvas & noise */
+  .top-bar, .middle, .bottom-bar { position: relative; z-index: 3; }
+
+  /* Top bar */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.35);
+    font-weight: 500;
+  }
+
+  /* Middle */
+  .middle {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+
+  /* Left taglines */
+  .taglines {
+    position: absolute;
+    left: 0;
+    top: 18%;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 3.5px;
+    text-transform: uppercase;
+    line-height: 2.2;
+    color: rgba(255,255,255,0.88);
+    text-shadow: 0 2px 20px rgba(0,0,0,0.9);
+  }
+
+  /* Title row */
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    pointer-events: none;
+  }
+
+  .title-row h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(100px, 14vw, 220px);
+    font-weight: 400;
+    letter-spacing: -1px;
+    line-height: 0.85;
+    color: #fff;
+    text-shadow: 0 4px 40px rgba(0,0,0,0.5);
+    white-space: nowrap;
+    margin: 0;
+  }
+
+  .title-row .center-gap {
+    flex: 1;
+    max-width: 34%;
+  }
+
+  /* Right column: ON EARTH + button */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 30px;
+  }
+
+  /* CTA */
+  .cta-btn {
+    display: inline-block;
+    padding: 18px 48px;
+    background: rgba(140,150,30,0.88);
+    color: #fff;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    text-decoration: none;
+    border: 1px solid rgba(180,190,50,0.3);
+    cursor: pointer;
+    pointer-events: all;
+    transition: all 0.35s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-btn:hover {
+    background: rgba(160,170,40,0.95);
+    box-shadow: 0 0 40px rgba(140,150,30,0.5), 0 0 80px rgba(140,150,30,0.15);
+    transform: scale(1.04);
+  }
+
+  .cta-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+    transition: left 0.5s ease;
+  }
+
+  .cta-btn:hover::before { left: 100%; }
+
+  /* ---- Popup ---- */
+  .popup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(5,8,3,0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+  }
+
+  .popup-overlay.active {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .popup {
+    background: linear-gradient(160deg, #1a1f14 0%, #0f1209 100%);
+    border: 1px solid rgba(140,150,30,0.25);
+    padding: 48px;
+    max-width: 520px;
+    width: 90%;
+    position: relative;
+    transform: translateY(30px) scale(0.95);
+    transition: transform 0.4s cubic-bezier(0.23,1,0.32,1);
+  }
+
+  .popup-overlay.active .popup {
+    transform: translateY(0) scale(1);
+  }
+
+  .popup-close {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.4);
+    font-size: 28px;
+    cursor: pointer;
+    transition: color 0.2s;
+    line-height: 1;
+  }
+
+  .popup-close:hover {
+    color: #fff;
+  }
+
+  .popup h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    letter-spacing: 2px;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+
+  .popup p {
+    font-size: 14px;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 28px;
+    line-height: 1.6;
+  }
+
+  .popup-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .popup-form input {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 14px 18px;
+    font-size: 14px;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .popup-form input::placeholder {
+    color: rgba(255,255,255,0.3);
+  }
+
+  .popup-form input:focus {
+    border-color: rgba(140,150,30,0.6);
+  }
+
+  .popup-form button {
+    padding: 16px;
+    background: rgba(140,150,30,0.9);
+    color: #fff;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    border: 1px solid rgba(180,190,50,0.3);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: 4px;
+  }
+
+  .popup-form button:hover {
+    background: rgba(160,170,40,0.95);
+    box-shadow: 0 0 30px rgba(140,150,30,0.4);
+  }
+
+  @media (max-width: 768px) {
+    .popup {
+      padding: 36px 28px;
+    }
+
+    .popup h2 {
+      font-size: 34px;
+    }
+  }
+
+  /* Bottom bar */
+  .bottom-bar {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.25);
+    font-weight: 500;
+  }
+
+  /* ---- Adaptive ---- */
+
+  /* Tablet */
+  @media (max-width: 1024px) {
+    .hero { padding: 28px 32px; }
+
+    .title-row h1 {
+      font-size: clamp(60px, 10vw, 130px);
+    }
+
+    .taglines {
+      font-size: 12px;
+      letter-spacing: 2.5px;
+    }
+
+    .cta-btn {
+      padding: 14px 36px;
+      font-size: 20px;
+      letter-spacing: 4px;
+    }
+
+    .right-col { gap: 20px; }
+  }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    .hero {
+      padding: 20px 24px;
+    }
+
+    .top-bar { display: none; }
+    .bottom-bar { display: none; }
+    .taglines { display: none; }
+
+    .middle {
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 28px;
+    }
+
+    .title-row {
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+
+    .title-row h1 {
+      font-size: clamp(64px, 20vw, 120px);
+      text-align: center;
+      text-shadow: 0 4px 30px rgba(0,0,0,0.9), 0 0 60px rgba(0,0,0,0.6);
+    }
+
+    .title-row .center-gap { display: none; }
+
+    .right-col {
+      align-items: center;
+      gap: 24px;
+    }
+
+    .cta-btn {
+      padding: 18px 52px;
+      font-size: 24px;
+      letter-spacing: 5px;
+      box-shadow: 0 0 30px rgba(140,150,30,0.4);
+    }
+  }
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <video class="hero-video" id="vid-a" src="bg.mp4" muted playsinline></video>
+  <video class="hero-video" id="vid-b" src="bg.mp4" muted playsinline style="opacity:0"></video>
+  <canvas id="webgl-canvas"></canvas>
+  <div class="noise"></div>
+
+  <div class="top-bar">
+    <span>· No shortcuts. No compromises</span>
+    <span>Made by hand. Assembled by machine</span>
+  </div>
+
+  <div class="middle">
+    <div class="taglines">
+      Classic Smash Burgers<br>
+      No Shortcuts<br>
+      Craft Sauces
+    </div>
+
+    <div class="title-row">
+      <h1>THE LAST</h1>
+      <div class="center-gap"></div>
+      <div class="right-col">
+        <h1>ON EARTH</h1>
+        <a href="#" class="cta-btn" id="cta-open">Board Now</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>Retro Fuel™ — All Rights Reserved</span>
+    <span>Engineered for Flavour Since 2025</span>
+  </div>
+</section>
+
+<!-- Popup -->
+<div class="popup-overlay" id="popup">
+  <div class="popup">
+    <button class="popup-close" id="popup-close">&times;</button>
+    <h2>GET ON BOARD</h2>
+    <p>Join the waitlist. Be first to taste the last burger on earth.</p>
+    <form class="popup-form" id="popup-form">
+      <input type="text" name="name" placeholder="Your Name" required>
+      <input type="email" name="email" placeholder="Your Email" required>
+      <input type="tel" name="phone" placeholder="Phone (optional)">
+      <button type="submit">Reserve My Spot</button>
+    </form>
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('webgl-canvas');
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false });
+  if (!gl) return;
+
+  let w, h, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio, 2);
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const SMOKE = 200, SPARK = 80, EMBER = 40;
+  const TOTAL = SMOKE + SPARK + EMBER;
+
+  const vsSrc = `
+    attribute vec2 a_pos;
+    attribute float a_size;
+    attribute vec4 a_col;
+    uniform vec2 u_res;
+    varying vec4 v_col;
+    void main() {
+      vec2 c = (a_pos / u_res) * 2.0 - 1.0;
+      c.y *= -1.0;
+      gl_Position = vec4(c, 0.0, 1.0);
+      gl_PointSize = a_size;
+      v_col = a_col;
+    }
+  `;
+
+  const fsSrc = `
+    precision mediump float;
+    varying vec4 v_col;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      float a = smoothstep(0.5, 0.05, d);
+      gl_FragColor = vec4(v_col.rgb, v_col.a * a);
+    }
+  `;
+
+  function mkS(t, s) {
+    const sh = gl.createShader(t);
+    gl.shaderSource(sh, s);
+    gl.compileShader(sh);
+    return sh;
+  }
+
+  const prg = gl.createProgram();
+  gl.attachShader(prg, mkS(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prg, mkS(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prg);
+  gl.useProgram(prg);
+
+  const aP = gl.getAttribLocation(prg, 'a_pos');
+  const aS = gl.getAttribLocation(prg, 'a_size');
+  const aC = gl.getAttribLocation(prg, 'a_col');
+  const uR = gl.getUniformLocation(prg, 'u_res');
+
+  const pos = new Float32Array(TOTAL * 2);
+  const siz = new Float32Array(TOTAL);
+  const col = new Float32Array(TOTAL * 4);
+  const pB = gl.createBuffer(), sB = gl.createBuffer(), cB = gl.createBuffer();
+
+  function rng(a, b) { return Math.random() * (b - a) + a; }
+  const P = [];
+
+  function init(i) {
+    const cx = w * 0.5, cy = h * 0.45;
+    let type = i < SMOKE ? 0 : i < SMOKE + SPARK ? 1 : 2;
+    const p = { t: type, life: 0 };
+
+    if (type === 0) {
+      p.x = cx + rng(-160, 160);
+      p.y = cy + rng(-80, 200);
+      p.vx = rng(-0.3, 0.3);
+      p.vy = rng(-1.2, -0.2);
+      p.ml = rng(120, 300);
+      p.sz = rng(30, 90);
+    } else if (type === 1) {
+      p.x = cx + rng(-80, 80);
+      p.y = cy + rng(-40, 60);
+      p.vx = rng(-0.8, 0.8);
+      p.vy = rng(-2.5, -0.8);
+      p.ml = rng(30, 90);
+      p.sz = rng(1.5, 4);
+    } else {
+      p.x = cx + rng(-100, 100);
+      p.y = cy + rng(0, 120);
+      p.vx = rng(-0.15, 0.15);
+      p.vy = rng(-0.6, -0.15);
+      p.ml = rng(100, 250);
+      p.sz = rng(3, 8);
+    }
+    P[i] = p;
+  }
+
+  for (let i = 0; i < TOTAL; i++) { init(i); P[i].life = rng(0, P[i].ml); }
+
+  let mx = w * 0.5, my = h * 0.5;
+  document.addEventListener('mousemove', e => {
+    const r = canvas.getBoundingClientRect();
+    mx = e.clientX - r.left;
+    my = e.clientY - r.top;
+  });
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+  function frame() {
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(uR, w, h);
+
+    for (let i = 0; i < TOTAL; i++) {
+      let p = P[i];
+      p.life++;
+      if (p.life >= p.ml) { init(i); p = P[i]; }
+
+      const t = p.life / p.ml;
+      const dx = p.x - mx, dy = p.y - my;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 120 && d > 0) {
+        const f = (120 - d) / 120 * 0.5;
+        p.vx += (dx / d) * f;
+        p.vy += (dy / d) * f;
+      }
+
+      p.vx += Math.sin(p.life * 0.015 + i * 0.1) * 0.02;
+      p.vy -= 0.005;
+      p.vx *= 0.985;
+      p.vy *= 0.985;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      const i2 = i * 2, i4 = i * 4;
+      pos[i2] = p.x; pos[i2+1] = p.y;
+
+      const fi = Math.min(t * 4, 1), fo = 1 - t * t, a = fi * fo;
+
+      if (p.t === 0) {
+        siz[i] = p.sz * dpr * (0.4 + t * 0.9);
+        col[i4] = 0.35; col[i4+1] = 0.45; col[i4+2] = 0.05; col[i4+3] = a * 0.06;
+      } else if (p.t === 1) {
+        siz[i] = p.sz * dpr * (1 - t);
+        col[i4] = 1.0; col[i4+1] = 0.85; col[i4+2] = 0.15; col[i4+3] = a * 0.85;
+      } else {
+        siz[i] = p.sz * dpr * (1 - t * 0.5);
+        col[i4] = 0.6; col[i4+1] = 0.7; col[i4+2] = 0.1; col[i4+3] = a * 0.25;
+      }
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, pB);
+    gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aP);
+    gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, sB);
+    gl.bufferData(gl.ARRAY_BUFFER, siz, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aS);
+    gl.vertexAttribPointer(aS, 1, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, cB);
+    gl.bufferData(gl.ARRAY_BUFFER, col, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aC);
+    gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, 0, 0);
+
+    gl.drawArrays(gl.POINTS, 0, TOTAL);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+
+// Seamless loop with crossfade between two video elements
+(function() {
+  const a = document.getElementById('vid-a');
+  const b = document.getElementById('vid-b');
+  let active = a, standby = b;
+
+  a.play();
+
+  function onTimeUpdate() {
+    if (active.duration - active.currentTime < 0.9) {
+      standby.currentTime = 0;
+      standby.play();
+      standby.style.opacity = 1;
+      active.style.opacity = 0;
+
+      const prev = active;
+      active = standby;
+      standby = prev;
+
+      setTimeout(() => {
+        standby.pause();
+        standby.currentTime = 0;
+      }, 900);
+    }
+  }
+
+  a.addEventListener('timeupdate', onTimeUpdate);
+  b.addEventListener('timeupdate', onTimeUpdate);
+})();
+
+// Popup
+(function() {
+  const overlay = document.getElementById('popup');
+  const btn = document.getElementById('cta-open');
+  const close = document.getElementById('popup-close');
+  const form = document.getElementById('popup-form');
+
+  btn.addEventListener('click', e => {
+    e.preventDefault();
+    overlay.classList.add('active');
+  });
+
+  close.addEventListener('click', () => {
+    overlay.classList.remove('active');
+  });
+
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('active');
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') overlay.classList.remove('active');
+  });
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    form.innerHTML = '<p style="color:#fff;font-size:18px;text-align:center;padding:20px 0;">You\'re on the list. See you soon.</p>';
+    setTimeout(() => overlay.classList.remove('active'), 2500);
+  });
+})();
+</script>
+
+</body>
+</html>
